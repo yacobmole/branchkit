@@ -29,9 +29,13 @@ If you prefer not to link, run the tool directly with `bun run src/index.ts -- <
 branchkit <command> [flags]
 ```
 
-### Commands
+## Commands
 
-#### `init <path>`
+- `branchkit init <path>` resolves the target relative to the current worktree, so the destination can live outside the primary repository tree as long as its parent directory exists and the folder is empty. Existing worktree paths are detected via `git worktree list` before creation.
+- Branch names are derived from the requested path: navigation segments such as `..` are stripped and remaining path pieces are normalized, producing clean branch identifiers for external directories.
+- `branchkit finish <path>` now inspects git metadata from the selected worktree, so finishing and removing worktrees works even when the feature directory sits outside the main repository checkout.
+
+## Merge options
 
 Create a brand-new Git worktree rooted at `<path>` (relative or absolute) and
 print the absolute path to the new worktree directory.

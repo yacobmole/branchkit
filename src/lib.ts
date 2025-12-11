@@ -1,6 +1,6 @@
 import { spawnSync, type SpawnSyncOptions } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { cwd as getCwd, exit } from "node:process";
 
 export type CommandResult = {
@@ -19,6 +19,12 @@ export type Worktree = {
   path: string;
   head: string;
   branch?: string;
+};
+
+export type GitContext = {
+  worktreeRoot: string;
+  commonDir: string;
+  worktrees: Worktree[];
 };
 
 export function fail(message: string): never {
@@ -102,66 +108,96 @@ export function ensureDirectoryExists(targetPath: string): void {
   }
 }
 
-export function resolveRepoRoot(startDir: string): string {
-  const repoResult = runCommand("git", ["rev-parse", "--show-toplevel"], {
-    cwd: startDir,
+function resolveGitMetadata(flag: string, baseDir: string): string {
+  const result = runCommand("git", ["rev-parse", flag], {
+    cwd: baseDir,
   });
 
-  if (!repoResult.success) {
+  if (!result.success) {
     fail("Error: directory is not inside a Git repository.");
   }
 
-  return repoResult.stdout.trim();
+  const value = result.stdout.trim();
+
+  if (value.length === 0) {
+    fail(`Error: unable to determine git metadata for '${flag}'.`);
+  }
+
+  const resolvedValue = resolve(baseDir, value);
+
+  return normalizePath(resolvedValue);
 }
 
-export function ensurePathWithinRepo(
-  targetPath: string,
-  repoRoot: string,
-): void {
-  const normalizedRepoRoot = repoRoot.endsWith(sep)
-    ? repoRoot
-    : `${repoRoot}${sep}`;
-  const normalizedTarget = targetPath.endsWith(sep)
-    ? targetPath
-    : `${targetPath}${sep}`;
+export function loadGitContext(baseDir = getCwd()): GitContext {
+  const normalizedBase = normalizePath(baseDir);
+  const worktreeRoot = resolveGitMetadata("--show-toplevel", normalizedBase);
+  const commonDir = resolveGitMetadata("--git-common-dir", normalizedBase);
+  const worktrees = listWorktrees(normalizedBase);
 
-  if (!normalizedTarget.startsWith(normalizedRepoRoot)) {
-    fail(
-      `Error: '${targetPath}' is not contained within repository '${repoRoot}'.`,
-    );
-  }
+  return {
+    worktreeRoot,
+    commonDir,
+    worktrees,
+  };
 }
 
 export function deriveBranchName(relativePath: string): string {
-  const segments = relativePath
-    .split(/[\\/]+/)
+  const normalizedPath = relativePath.replace(/\\/g, "/");
+  const rawSegments = normalizedPath
+    .split("/")
     .map((segment) => segment.trim())
-    .filter((segment) => segment.length > 0 && segment !== ".");
+    .filter((segment) => segment.length > 0);
 
-  if (segments.length === 0) {
+  const sanitizedSegments = rawSegments
+    .map(sanitizeBranchSegment)
+    .filter((segment) => segment.length > 0);
+
+  if (sanitizedSegments.length === 0) {
+    const fallback = sanitizeBranchSegment(basename(normalizedPath));
+    if (fallback.length > 0) {
+      sanitizedSegments.push(fallback);
+    }
+  }
+
+  if (sanitizedSegments.length === 0) {
     fail("Error: unable to derive branch name from provided path.");
   }
 
-  return segments.join("-");
+  return sanitizedSegments.join("-");
+}
+
+function sanitizeBranchSegment(segment: string): string {
+  const trimmed = segment.trim();
+
+  if (trimmed.length === 0 || trimmed === "." || trimmed === "..") {
+    return "";
+  }
+
+  const cleaned = trimmed
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/--+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return cleaned;
 }
 
 export function ensureBranchAvailable(
   branchName: string,
-  repoRoot: string,
+  context: GitContext,
 ): void {
   const branchRef = `refs/heads/${branchName}`;
   const showRef = runCommand(
     "git",
     ["show-ref", "--verify", "--quiet", branchRef],
-    { cwd: repoRoot },
+    { cwd: context.worktreeRoot },
   );
 
   if (showRef.success) {
-    const worktrees = runCommand("git", ["worktree", "list", "--porcelain"], {
-      cwd: repoRoot,
-    });
+    const existingWorktree = context.worktrees.find(
+      (worktree) => worktree.branch === branchRef,
+    );
 
-    if (worktrees.success && worktrees.stdout.includes(`branch ${branchRef}`)) {
+    if (existingWorktree) {
       fail(
         `Error: branch '${branchName}' is already checked out in another worktree.`,
       );
@@ -179,12 +215,15 @@ export function ensureBranchAvailable(
   }
 }
 
-export function ensureBranchExists(branchName: string, repoRoot: string): void {
+export function ensureBranchExists(
+  branchName: string,
+  context: GitContext,
+): void {
   const branchRef = `refs/heads/${branchName}`;
   const showRef = runCommand(
     "git",
     ["show-ref", "--verify", "--quiet", branchRef],
-    { cwd: repoRoot },
+    { cwd: context.worktreeRoot },
   );
 
   if (showRef.success) {
@@ -202,19 +241,22 @@ export function ensureBranchExists(branchName: string, repoRoot: string): void {
   fail(`Error: branch '${branchName}' does not exist.`);
 }
 
-export function branchMustExist(branchName: string, repoRoot: string): void {
-  ensureBranchExists(branchName, repoRoot);
+export function branchMustExist(
+  branchName: string,
+  context: GitContext,
+): void {
+  ensureBranchExists(branchName, context);
 }
 
 export function addWorktree(
   targetPath: string,
   branchName: string,
-  repoRoot: string,
+  context: GitContext,
 ): void {
   const result = runCommand(
     "git",
     ["worktree", "add", "-b", branchName, targetPath, "HEAD"],
-    { cwd: repoRoot, stdio: "inherit" },
+    { cwd: context.worktreeRoot, stdio: "inherit" },
   );
 
   if (!result.success) {
@@ -228,7 +270,7 @@ export function addWorktree(
 
 export function listWorktrees(repoRoot: string): Worktree[] {
   const result = runCommand("git", ["worktree", "list", "--porcelain"], {
-    cwd: repoRoot,
+    cwd: normalizedBase,
   });
 
   if (!result.success) {
@@ -359,9 +401,9 @@ export function mergeBranch(worktreePath: string, sourceBranch: string): void {
   }
 }
 
-export function removeWorktree(path: string, repoRoot: string): void {
+export function removeWorktree(path: string, context: GitContext): void {
   const result = runCommand("git", ["worktree", "remove", path], {
-    cwd: repoRoot,
+    cwd: context.worktreeRoot,
     stdio: "inherit",
   });
 
@@ -370,9 +412,9 @@ export function removeWorktree(path: string, repoRoot: string): void {
   }
 }
 
-export function deleteBranch(branchName: string, repoRoot: string): void {
+export function deleteBranch(branchName: string, context: GitContext): void {
   const result = runCommand("git", ["branch", "-d", branchName], {
-    cwd: repoRoot,
+    cwd: context.worktreeRoot,
     stdio: "inherit",
   });
 

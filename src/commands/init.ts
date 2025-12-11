@@ -1,4 +1,4 @@
-import { dirname, relative } from "node:path";
+import { relative } from "node:path";
 
 import {
   addWorktree,
@@ -7,28 +7,40 @@ import {
   ensureDirectoryReady,
   ensureParentExists,
   ensurePathProvided,
-  ensurePathWithinRepo,
+  fail,
+  findWorktreeByPath,
+  launchOpencode,
+  loadGitContext,
+  normalizePath,
   resolveAbsoluteTarget,
-  resolveRepoRoot,
 } from "../lib";
 
 export function runInitCommand(rawPath: string): void {
   const providedInput = ensurePathProvided(rawPath);
   const absoluteTargetPath = resolveAbsoluteTarget(providedInput);
-  const parentDir = dirname(absoluteTargetPath);
 
   ensureParentExists(absoluteTargetPath);
-
-  const repoRoot = resolveRepoRoot(parentDir);
-  ensurePathWithinRepo(absoluteTargetPath, repoRoot);
-
   ensureDirectoryReady(absoluteTargetPath);
 
-  const repoRelativePath = relative(repoRoot, absoluteTargetPath);
-  const branchName = deriveBranchName(repoRelativePath);
-  ensureBranchAvailable(branchName, repoRoot);
+  const gitContext = loadGitContext();
+  const normalizedTargetPath = normalizePath(absoluteTargetPath);
 
-  addWorktree(absoluteTargetPath, branchName, repoRoot);
+  const existingWorktree = findWorktreeByPath(
+    gitContext.worktrees,
+    normalizedTargetPath,
+  );
+
+  if (existingWorktree) {
+    fail(
+      `Error: '${normalizedTargetPath}' is already registered as a git worktree.`,
+    );
+  }
+
+  const repoRelativePath = relative(gitContext.worktreeRoot, normalizedTargetPath);
+  const branchName = deriveBranchName(repoRelativePath);
+  ensureBranchAvailable(branchName, gitContext);
+
+  addWorktree(normalizedTargetPath, branchName, gitContext);
 
   console.log(absoluteTargetPath);
 }

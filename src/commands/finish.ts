@@ -1,4 +1,4 @@
-import { chdir, cwd } from "node:process";
+import { cwd } from "node:process";
 
 import {
   checkoutBranch,
@@ -6,19 +6,17 @@ import {
   ensureBranchExists,
   ensureDirectoryExists,
   ensurePathProvided,
-  ensurePathWithinRepo,
   ensureWorktreeClean,
   fail,
   findWorktreeByBranch,
   findWorktreeByPath,
   getCurrentBranch,
-  listWorktrees,
+  loadGitContext,
   mergeBranch,
   normalizePath,
   removeWorktree,
   runCommand,
   resolveAbsoluteTarget,
-  resolveRepoRoot,
 } from "../lib";
 
 export function runFinishCommand(
@@ -28,24 +26,19 @@ export function runFinishCommand(
   deleteBranchAfterMerge: boolean,
   autoCommitMessageInput: string | undefined,
 ): void {
-  // Repo
   const absoluteRawPath = resolveAbsoluteTarget(ensurePathProvided(rawPath));
   const absolutePath = normalizePath(absoluteRawPath);
   ensureDirectoryExists(absolutePath);
-  const repoRoot = resolveRepoRoot(absolutePath);
-  ensurePathWithinRepo(absolutePath, repoRoot);
 
-  // Worktrees
-  const worktrees = listWorktrees(repoRoot);
+  const gitContext = loadGitContext(absolutePath);
+  const worktrees = gitContext.worktrees;
 
-  // Target
   const targetBranch = toBranchInput
     ? toBranchInput.trim()
     : getCurrentBranch(cwd());
-  ensureBranchExists(targetBranch, repoRoot);
+  ensureBranchExists(targetBranch, gitContext);
   const targetWorktree = findWorktreeByBranch(worktrees, targetBranch);
 
-  // Feature
   const featureWorktree = findWorktreeByPath(worktrees, absolutePath);
   if (!featureWorktree)
     fail(`Error: '${absolutePath}' is not registered as a git worktree.`);
@@ -55,18 +48,16 @@ export function runFinishCommand(
   maybeAutoCommitWorktree(featureWorktree.path, autoCommitMessageInput);
   ensureWorktreeClean(featureWorktree.path);
 
-  // Ensure different branches
   if (featureBranch === targetBranch)
     fail("Error: target branch must be different from the feature branch.");
 
-  // If there is a target worktree
   if (targetWorktree) {
     const differentWorktree =
       normalizePath(featureWorktree.path) !==
       normalizePath(targetWorktree.path);
 
     if (differentWorktree) {
-      removeWorktree(featureWorktree.path, repoRoot);
+      removeWorktree(featureWorktree.path, gitContext);
     }
 
     if (skipMergeFlag) {
@@ -75,7 +66,7 @@ export function runFinishCommand(
       );
     } else {
       mergeBranch(targetWorktree.path, featureBranch);
-      if (deleteBranchAfterMerge) deleteBranch(featureBranch, repoRoot);
+      if (deleteBranchAfterMerge) deleteBranch(featureBranch, gitContext);
       console.log(
         `Finished merging '${featureBranch}' into '${targetBranch}'. ${deleteBranchAfterMerge ? "Deleted feature branch." : ""}`,
       );
