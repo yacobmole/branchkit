@@ -2,14 +2,14 @@
 
 Branchkit is a lightweight Bun-powered CLI that streamlines Git worktree
 collaboration. It provides a no-fuss workflow for spinning up feature
-worktrees in the opencode environment and for wrapping up the work once it is
-ready to merge.
+worktrees and for wrapping up the work once it is ready to merge. The `init`
+command prints the newly created worktree path so you can wire it into your
+preferred editor or shell automation.
 
 ## Prerequisites
 
 - Git with worktree support (Git ≥ 2.37 recommended)
 - [Bun](https://bun.com) ≥ 1.2 (the CLI entry point uses a Bun shebang)
-- The `opencode` binary available on your `PATH` (launched by `branchkit init`)
 
 ## Installation
 
@@ -34,7 +34,7 @@ branchkit <command> [flags]
 #### `init <path>`
 
 Create a brand-new Git worktree rooted at `<path>` (relative or absolute) and
-immediately launch opencode inside it.
+print the absolute path to the new worktree directory.
 
 What happens under the hood:
 
@@ -43,7 +43,7 @@ What happens under the hood:
 - Derives a new branch name from the relative path segments (e.g.
   `features/new-api` → `features-new-api`).
 - Creates the worktree on that branch via `git worktree add -b <branch> <path>`.
-- Opens opencode focused on the new worktree directory.
+- Outputs the worktree path so you can launch other tooling as desired.
 
 #### `finish <path> [target]`
 
@@ -71,8 +71,8 @@ Key steps performed:
 ### Example workflow
 
 ```bash
-# Create a new worktree and open it in opencode
-branchkit init worktrees/feature/login-form
+# Create a new worktree and capture its path
+worktree_path=$(branchkit init worktrees/feature/login-form)
 
 # ...do the work, commit as usual...
 

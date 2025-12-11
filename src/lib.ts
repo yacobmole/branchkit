@@ -226,18 +226,6 @@ export function addWorktree(
   }
 }
 
-export function launchOpencode(targetPath: string): never {
-  const result = spawnSync("opencode", [targetPath], {
-    stdio: "inherit",
-  });
-
-  if (result.error) {
-    fail(`Error: failed to launch opencode: ${result.error.message}`);
-  }
-
-  exit(result.status ?? 1);
-}
-
 export function listWorktrees(repoRoot: string): Worktree[] {
   const result = runCommand("git", ["worktree", "list", "--porcelain"], {
     cwd: repoRoot,

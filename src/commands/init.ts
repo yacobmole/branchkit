@@ -8,12 +8,11 @@ import {
   ensureParentExists,
   ensurePathProvided,
   ensurePathWithinRepo,
-  launchOpencode,
   resolveAbsoluteTarget,
   resolveRepoRoot,
 } from "../lib";
 
-export function runInitCommand(rawPath: string): never {
+export function runInitCommand(rawPath: string): void {
   const providedInput = ensurePathProvided(rawPath);
   const absoluteTargetPath = resolveAbsoluteTarget(providedInput);
   const parentDir = dirname(absoluteTargetPath);
@@ -31,5 +30,5 @@ export function runInitCommand(rawPath: string): never {
 
   addWorktree(absoluteTargetPath, branchName, repoRoot);
 
-  launchOpencode(absoluteTargetPath);
+  console.log(absoluteTargetPath);
 }

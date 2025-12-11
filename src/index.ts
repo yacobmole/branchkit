@@ -12,7 +12,7 @@ const cli = meow(
     $ branchkit <command>
 
   Commands
-    init <path>               Create a new worktree and launch opencode
+    init <path>               Create a new worktree and print its path
     finish <path> [target]    Prepare feature worktree for merge into target branch (alias: merge)
 
   Options
