@@ -22,7 +22,7 @@ import {
 export function runFinishCommand(
   rawPath: string,
   toBranchInput: string | undefined,
-  skipMergeFlag: boolean,
+  skipMerge: boolean,
   deleteBranchAfterMerge: boolean,
   autoCommitMessageInput: string | undefined,
 ): void {
@@ -60,7 +60,7 @@ export function runFinishCommand(
       removeWorktree(featureWorktree.path, gitContext);
     }
 
-    if (skipMergeFlag) {
+    if (skipMerge) {
       console.log(
         `Remove worktree for '${featureBranch}', Merge with 'git merge ${featureBranch}'`,
       );
@@ -74,7 +74,7 @@ export function runFinishCommand(
   } else {
     checkoutBranch(featureWorktree.path, targetBranch);
 
-    if (skipMergeFlag) {
+    if (skipMerge) {
       console.log(`Merge with 'git merge ${featureBranch}'`);
     } else {
       console.log(`Merging '${featureBranch}' into '${targetBranch}'...`);

@@ -12,8 +12,8 @@ const cli = meow(
     $ branchkit <command>
 
   Commands
-    init <path>               Create a new worktree and print its path
-    finish <path> [target]    Prepare feature worktree for merge into target branch (alias: merge)
+    init <path>                  Create a new worktree and print its path
+    finish <path> [target]       Prepare feature worktree for merge into target branch (alias: merge)
 
   Options
     --skip-merge, -s             Skip running git merge after switching branches
@@ -59,12 +59,16 @@ switch (command) {
   case "finish": {
     if (!path) fail("Error: merge requires a [path] argument.");
 
+    const skipMerge = cli.flags.skipMerge;
+    const deleteBranchAfterMerge = !cli.flags.keepBranch;
+    const autoCommitMessageInput = cli.flags.autoCommitMessage;
+
     runFinishCommand(
       path,
       target,
-      cli.flags.skipMerge,
-      cli.flags.keepBranch,
-      cli.flags.autoCommitMessage,
+      skipMerge,
+      deleteBranchAfterMerge,
+      autoCommitMessageInput,
     );
     break;
   }
