@@ -17,7 +17,7 @@ const cli = meow(
 
   Options
     --skip-merge, -s             Skip running git merge after switching branches
-    --branch-delete, -d          Delete the feature branch after merging
+    --keep-branch, -k            Keep the feature branch after merging
     --auto-commit-message, -c    Auto-commit dirty worktree before merging
   `,
 
@@ -29,9 +29,9 @@ const cli = meow(
         shortFlag: "s",
         default: false,
       },
-      branchDelete: {
+      keepBranch: {
         type: "boolean",
-        shortFlag: "d",
+        shortFlag: "k",
         default: false,
       },
       autoCommitMessage: {
@@ -63,7 +63,7 @@ switch (command) {
       path,
       target,
       cli.flags.skipMerge,
-      cli.flags.branchDelete,
+      cli.flags.keepBranch,
       cli.flags.autoCommitMessage,
     );
     break;

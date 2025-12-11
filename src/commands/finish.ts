@@ -25,7 +25,7 @@ export function runFinishCommand(
   rawPath: string,
   toBranchInput: string | undefined,
   skipMergeFlag: boolean,
-  deleteBranchFlag: boolean,
+  deleteBranchAfterMerge: boolean,
   autoCommitMessageInput: string | undefined,
 ): void {
   // Repo
@@ -75,9 +75,9 @@ export function runFinishCommand(
       );
     } else {
       mergeBranch(targetWorktree.path, featureBranch);
-      if (deleteBranchFlag) deleteBranch(featureBranch, repoRoot);
+      if (deleteBranchAfterMerge) deleteBranch(featureBranch, repoRoot);
       console.log(
-        `Finished merging '${featureBranch}' into '${targetBranch}'. ${deleteBranchFlag ? "Deleted feature branch." : ""}`,
+        `Finished merging '${featureBranch}' into '${targetBranch}'. ${deleteBranchAfterMerge ? "Deleted feature branch." : ""}`,
       );
     }
   } else {
