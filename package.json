@@ -4,7 +4,8 @@
   "module": "src/index.ts",
   "type": "module",
   "bin": {
-    "branchkit": "./src/index.ts"
+    "branchkit": "./src/index.ts",
+    "bk": "./src/index.ts"
   },
   "devDependencies": {
     "@types/bun": "latest"
