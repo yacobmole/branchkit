@@ -253,7 +253,7 @@ export function addWorktree(
   const result = runCommand(
     "git",
     ["worktree", "add", "-b", branchName, targetPath, "HEAD"],
-    { cwd: context.worktreeRoot, stdio: "inherit" },
+    { cwd: context.worktreeRoot },
   );
 
   if (!result.success) {
