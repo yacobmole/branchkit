@@ -9,7 +9,6 @@ import {
   ensurePathProvided,
   fail,
   findWorktreeByPath,
-  launchOpencode,
   loadGitContext,
   normalizePath,
   resolveAbsoluteTarget,
@@ -36,7 +35,10 @@ export function runInitCommand(rawPath: string): void {
     );
   }
 
-  const repoRelativePath = relative(gitContext.worktreeRoot, normalizedTargetPath);
+  const repoRelativePath = relative(
+    gitContext.worktreeRoot,
+    normalizedTargetPath,
+  );
   const branchName = deriveBranchName(repoRelativePath);
   ensureBranchAvailable(branchName, gitContext);
 
