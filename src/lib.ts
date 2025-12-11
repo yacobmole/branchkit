@@ -241,10 +241,7 @@ export function ensureBranchExists(
   fail(`Error: branch '${branchName}' does not exist.`);
 }
 
-export function branchMustExist(
-  branchName: string,
-  context: GitContext,
-): void {
+export function branchMustExist(branchName: string, context: GitContext): void {
   ensureBranchExists(branchName, context);
 }
 
@@ -268,7 +265,7 @@ export function addWorktree(
   }
 }
 
-export function listWorktrees(repoRoot: string): Worktree[] {
+export function listWorktrees(normalizedBase: string): Worktree[] {
   const result = runCommand("git", ["worktree", "list", "--porcelain"], {
     cwd: normalizedBase,
   });
