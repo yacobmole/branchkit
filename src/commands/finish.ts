@@ -16,6 +16,7 @@ import {
   mergeBranch,
   normalizePath,
   removeWorktree,
+  runCommand,
   resolveAbsoluteTarget,
   resolveRepoRoot,
 } from "../lib";
@@ -25,6 +26,7 @@ export function runFinishCommand(
   toBranchInput: string | undefined,
   skipMergeFlag: boolean,
   deleteBranchFlag: boolean,
+  autoCommitMessageInput: string | undefined,
 ): void {
   // Repo
   const absoluteRawPath = resolveAbsoluteTarget(ensurePathProvided(rawPath));
@@ -50,6 +52,7 @@ export function runFinishCommand(
   const featureBranch =
     extractBranchName(featureWorktree.branch) ??
     getCurrentBranch(featureWorktree.path);
+  maybeAutoCommitWorktree(featureWorktree.path, autoCommitMessageInput);
   ensureWorktreeClean(featureWorktree.path);
 
   // Ensure different branches
@@ -89,6 +92,61 @@ export function runFinishCommand(
         `Merge command finished. Review the output above and resolve any conflicts before continuing.`,
       );
     }
+  }
+}
+
+function maybeAutoCommitWorktree(
+  worktreePath: string,
+  commitMessageInput: string | undefined,
+): void {
+  const status = runCommand("git", ["status", "--porcelain"], {
+    cwd: worktreePath,
+  });
+
+  if (!status.success) {
+    fail(
+      status.stderr.trim().length > 0
+        ? status.stderr.trim()
+        : "Error: unable to determine git status.",
+    );
+  }
+
+  if (status.stdout.trim().length === 0) {
+    return;
+  }
+
+  const commitMessage = commitMessageInput?.trim();
+
+  if (!commitMessage) {
+    fail(`Error: worktree '${worktreePath}' has uncommitted changes.`);
+  }
+
+  console.log(`Auto-committing changes in '${worktreePath}' before merge...`);
+
+  const addResult = runCommand("git", ["add", "."], { cwd: worktreePath });
+
+  if (!addResult.success) {
+    fail(
+      addResult.stderr.trim().length > 0
+        ? addResult.stderr.trim()
+        : "Error: failed to stage worktree changes before merge.",
+    );
+  }
+
+  const commitResult = runCommand("git", ["commit", "-m", commitMessage], {
+    cwd: worktreePath,
+  });
+
+  if (!commitResult.success) {
+    fail(
+      commitResult.stderr.trim().length > 0
+        ? commitResult.stderr.trim()
+        : "Error: failed to commit worktree changes before merge.",
+    );
+  }
+
+  if (commitResult.stdout.trim().length > 0) {
+    console.log(commitResult.stdout.trim());
   }
 }
 

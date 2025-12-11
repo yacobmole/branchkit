@@ -16,8 +16,9 @@ const cli = meow(
     finish <path> [target]    Prepare feature worktree for merge into target branch (alias: merge)
 
   Options
-    --skip-merge, -s          Skip running git merge after switching branches
-    --branch-delete, -d       Delete the feature branch after merging
+    --skip-merge, -s             Skip running git merge after switching branches
+    --branch-delete, -d          Delete the feature branch after merging
+    --auto-commit-message, -c    Auto-commit dirty worktree before merging
   `,
 
   {
@@ -32,6 +33,10 @@ const cli = meow(
         type: "boolean",
         shortFlag: "d",
         default: false,
+      },
+      autoCommitMessage: {
+        type: "string",
+        shortFlag: "c",
       },
     },
   },
@@ -54,7 +59,13 @@ switch (command) {
   case "finish": {
     if (!path) fail("Error: merge requires a [path] argument.");
 
-    runFinishCommand(path, target, cli.flags.skipMerge, cli.flags.branchDelete);
+    runFinishCommand(
+      path,
+      target,
+      cli.flags.skipMerge,
+      cli.flags.branchDelete,
+      cli.flags.autoCommitMessage,
+    );
     break;
   }
   default: {
